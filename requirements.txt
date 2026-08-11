@@ -4,3 +4,4 @@ gunicorn
 groq
 edge-tts
 imageio-ffmpeg
+Flask-Limiter

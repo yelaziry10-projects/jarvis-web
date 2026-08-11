@@ -6,9 +6,17 @@ import asyncio
 import os
 import subprocess
 import imageio_ffmpeg
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
 
 
 app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024
+limiter = Limiter(
+    get_remote_address,
+    app=app,
+    default_limits=["200 per day", "50 per hour"]
+)
 
 client = Groq(
     api_key=os.environ.get("GROQ_API_KEY")
