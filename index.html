@@ -395,6 +395,20 @@ function monitorSilence() {
 
 mic.addEventListener("click", async () => {
     try {
+        if (!jarvisAudio.dataset.unlocked) {
+            jarvisAudio.muted = true;
+
+            try {
+                await jarvisAudio.play();
+                jarvisAudio.pause();
+                jarvisAudio.currentTime = 0;
+                jarvisAudio.dataset.unlocked = "true";
+            } catch (error) {
+                console.log("Audio unlock:", error);
+            }
+
+            jarvisAudio.muted = false;
+        }
                 if (
             !mediaRecorder ||
             mediaRecorder.state === "inactive"
