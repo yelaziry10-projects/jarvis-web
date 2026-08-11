@@ -199,19 +199,26 @@
     const send = document.getElementById("send");
     const mic = document.getElementById("mic");
     const status = document.getElementById("status");
-let ttsAudioContext = null;
-let currentTtsSource = null;
+const jarvisAudio = new Audio();
+jarvisAudio.setAttribute("playsinline", "");
+let jarvisAudioUnlocked = false;
 
-async function unlockTtsAudio() {
-    if (!ttsAudioContext) {
-        ttsAudioContext = new (
-            window.AudioContext ||
-            window.webkitAudioContext
-        )();
+async function unlockJarvisAudio() {
+    if (jarvisAudioUnlocked) {
+        return;
     }
 
-    if (ttsAudioContext.state === "suspended") {
-        await ttsAudioContext.resume();
+    // Very short silent WAV.
+    jarvisAudio.src =
+        "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQQAAAAA";
+
+    try {
+        await jarvisAudio.play();
+        jarvisAudio.pause();
+        jarvisAudio.currentTime = 0;
+        jarvisAudioUnlocked = true;
+    } catch (error) {
+        console.log("Audio unlock error:", error);
     }
 }
 
@@ -228,11 +235,7 @@ async function unlockTtsAudio() {
     }
 
     async function sendMessage() {
-    try {
-        await unlockTtsAudio();
-    } catch (error) {
-        console.log("TTS unlock error:", error);
-    }
+    
     const text = message.value.trim();
 
     if (!text) {
@@ -289,18 +292,21 @@ try {
     }
 
     const audioBlob = await ttsResponse.blob();
-const audioBufferData = await audioBlob.arrayBuffer();
+const audioUrl = URL.createObjectURL(audioBlob);
 
-await unlockTtsAudio();
+jarvisAudio.src = audioUrl;
 
-const decodedAudio =
-    await ttsAudioContext.decodeAudioData(
-        audioBufferData
-    );
+jarvisAudio.onended = () => {
+    URL.revokeObjectURL(audioUrl);
+    status.textContent = "JARVIS ONLINE";
+};
 
-if (currentTtsSource) {
-    try {
-        currentTtsSource.stop();
+jarvisAudio.onerror = () => {
+    URL.revokeObjectURL(audioUrl);
+    status.textContent = "JARVIS ONLINE";
+};
+
+await jarvisAudio.play();
     } catch (error) {
     }
 }
@@ -428,7 +434,7 @@ function monitorSilence() {
 
 mic.addEventListener("click", async () => {
     try {
-        await unlockTtsAudio();
+        await unlockJarvisAudio();
         
                 if (
             !mediaRecorder ||
