@@ -1,0 +1,9 @@
+{
+  "name": "JARVIS",
+  "short_name": "JARVIS",
+  "description": "Personal AI System",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#05080d",
+  "theme_color": "#05080d"
+}
