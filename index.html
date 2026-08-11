@@ -201,26 +201,6 @@
     const status = document.getElementById("status");
 const jarvisAudio = new Audio();
 jarvisAudio.setAttribute("playsinline", "");
-let jarvisAudioUnlocked = false;
-
-async function unlockJarvisAudio() {
-    if (jarvisAudioUnlocked) {
-        return;
-    }
-
-    // Very short silent WAV.
-    jarvisAudio.src =
-        "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQQAAAAA";
-
-    try {
-        await jarvisAudio.play();
-        jarvisAudio.pause();
-        jarvisAudio.currentTime = 0;
-        jarvisAudioUnlocked = true;
-    } catch (error) {
-        console.log("Audio unlock error:", error);
-    }
-}
 
     function addMessage(name, text) {
         const line = document.createElement("div");
@@ -235,7 +215,6 @@ async function unlockJarvisAudio() {
     }
 
     async function sendMessage() {
-    
     const text = message.value.trim();
 
     if (!text) {
@@ -292,7 +271,7 @@ try {
     }
 
     const audioBlob = await ttsResponse.blob();
-const audioUrl = URL.createObjectURL(audioBlob);
+    const audioUrl = URL.createObjectURL(audioBlob);
 
 jarvisAudio.src = audioUrl;
 
@@ -307,24 +286,6 @@ jarvisAudio.onerror = () => {
 };
 
 await jarvisAudio.play();
-    } catch (error) {
-    }
-}
-
-currentTtsSource =
-    ttsAudioContext.createBufferSource();
-
-currentTtsSource.buffer = decodedAudio;
-currentTtsSource.connect(
-    ttsAudioContext.destination
-);
-
-currentTtsSource.onended = () => {
-    currentTtsSource = null;
-    status.textContent = "JARVIS ONLINE";
-};
-
-currentTtsSource.start(0);
 
 } catch (error) {
     console.error(error);
@@ -434,8 +395,6 @@ function monitorSilence() {
 
 mic.addEventListener("click", async () => {
     try {
-         
-        
                 if (
             !mediaRecorder ||
             mediaRecorder.state === "inactive"
