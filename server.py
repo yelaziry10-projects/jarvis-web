@@ -4,6 +4,8 @@ import edge_tts
 import tempfile
 import asyncio
 import os
+import subprocess
+import imageio_ffmpeg
 
 
 app = Flask(__name__)
@@ -142,6 +144,28 @@ def tts():
                 output_path
             )
         )
+
+        boosted_path = output_path.replace(
+            ".mp3",
+            "_boosted.mp3"
+        )
+
+        ffmpeg_exe = imageio_ffmpeg.get_ffmpeg_exe()
+
+        subprocess.run(
+            [
+                ffmpeg_exe,
+                "-y",
+                "-i", output_path,
+                "-filter:a", "volume=2.0",
+                boosted_path
+            ],
+            check=True,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL
+        )
+
+        output_path = boosted_path
 
         return send_file(
             output_path,
