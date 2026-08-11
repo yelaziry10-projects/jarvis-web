@@ -288,16 +288,27 @@ jarvisAudio.onerror = () => {
 await jarvisAudio.play();
 
 } catch (error) {
-    console.error(error);
+    console.error("Automatic TTS playback blocked:", error);
 
     status.textContent = "JARVIS ONLINE";
 
-    addMessage(
-        "SYSTEM",
-        "TTS error: " + error.message
-    );
-}
-    } catch (error) {
+    const playButton = document.createElement("button");
+
+    playButton.textContent = "▶ PLAY RESPONSE";
+    playButton.style.marginTop = "12px";
+
+    playButton.onclick = async () => {
+        try {
+            await jarvisAudio.play();
+            playButton.remove();
+        } catch (playError) {
+            console.error("Manual audio playback failed:", playError);
+        }
+    };
+
+    chat.appendChild(playButton);
+    chat.scrollTop = chat.scrollHeight;
+}    } catch (error) {
         addMessage(
             "SYSTEM",
             "Connection error: " + error.message
@@ -517,31 +528,12 @@ mic.addEventListener("click", async () => {
                     } catch (error) {
     console.error(error);
 
-    status.textContent = "JARVIS ONLINE";
+    status.textContent = "VOICE ERROR";
 
-    if (error.name === "NotAllowedError") {
-        const playButton = document.createElement("button");
-        playButton.textContent = "▶ PLAY RESPONSE";
-        playButton.style.marginTop = "12px";
-
-        playButton.onclick = async () => {
-            try {
-                await jarvisAudio.play();
-                playButton.remove();
-            } catch (playError) {
-                console.error(playError);
-            }
-        };
-
-        chat.appendChild(playButton);
-        chat.scrollTop = chat.scrollHeight;
-
-    } else {
-        addMessage(
-            "SYSTEM",
-            "TTS error: " + error.message
-        );
-    }
+    addMessage(
+        "SYSTEM",
+        "Voice error: " + error.message
+    );
 } finally {
                         if (recordingStream) {
                             recordingStream
@@ -582,39 +574,12 @@ mic.addEventListener("click", async () => {
    } catch (error) {
     console.error(error);
 
-    status.textContent = "JARVIS ONLINE";
+    status.textContent = "MIC ERROR";
 
-    const blockedByIOS =
-        error.name === "NotAllowedError" ||
-        error.name === "AbortError" ||
-        String(error.message).toLowerCase().includes("not allowed") ||
-        String(error.message).toLowerCase().includes("user agent") ||
-        String(error.message).toLowerCase().includes("platform");
-
-    if (blockedByIOS) {
-        const playButton = document.createElement("button");
-
-        playButton.textContent = "▶ PLAY RESPONSE";
-        playButton.style.marginTop = "12px";
-
-        playButton.onclick = async () => {
-            try {
-                await jarvisAudio.play();
-                playButton.remove();
-            } catch (playError) {
-                console.error(playError);
-            }
-        };
-
-        chat.appendChild(playButton);
-        chat.scrollTop = chat.scrollHeight;
-
-    } else {
-        addMessage(
-            "SYSTEM",
-            "TTS error: " + error.message
-        );
-    }
+    addMessage(
+        "SYSTEM",
+        "Microphone error: " + error.message
+    );
 }
 });
 window.speechSynthesis.onvoiceschanged = () => {
