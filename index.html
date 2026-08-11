@@ -515,18 +515,34 @@ mic.addEventListener("click", async () => {
                         await sendMessage();
 
                     } catch (error) {
-                        console.error(error);
+    console.error(error);
 
-                        status.textContent =
-                            "VOICE ERROR";
+    status.textContent = "JARVIS ONLINE";
 
-                        addMessage(
-                            "SYSTEM",
-                            "Voice error: " +
-                            error.message
-                        );
+    if (error.name === "NotAllowedError") {
+        const playButton = document.createElement("button");
+        playButton.textContent = "▶ PLAY RESPONSE";
+        playButton.style.marginTop = "12px";
 
-                    } finally {
+        playButton.onclick = async () => {
+            try {
+                await jarvisAudio.play();
+                playButton.remove();
+            } catch (playError) {
+                console.error(playError);
+            }
+        };
+
+        chat.appendChild(playButton);
+        chat.scrollTop = chat.scrollHeight;
+
+    } else {
+        addMessage(
+            "SYSTEM",
+            "TTS error: " + error.message
+        );
+    }
+} finally {
                         if (recordingStream) {
                             recordingStream
                                 .getTracks()
