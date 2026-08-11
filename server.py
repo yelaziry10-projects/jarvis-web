@@ -157,7 +157,7 @@ def tts():
                 ffmpeg_exe,
                 "-y",
                 "-i", output_path,
-                "-filter:a", "loudnorm=I=-14:TP=-1.0:LRA=7",
+                "-filter:a", "loudnorm=I=-10:TP=-0.3:LRA=7,volume=2.0",
                 boosted_path
             ],
             check=True,
