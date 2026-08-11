@@ -579,18 +579,43 @@ mic.addEventListener("click", async () => {
             stopRecordingCleanly();
         }
 
-    } catch (error) {
-        console.error(error);
+   } catch (error) {
+    console.error(error);
 
-        status.textContent =
-            "MIC ERROR";
+    status.textContent = "JARVIS ONLINE";
 
+    const blockedByIOS =
+        error.name === "NotAllowedError" ||
+        error.name === "AbortError" ||
+        String(error.message).toLowerCase().includes("not allowed") ||
+        String(error.message).toLowerCase().includes("user agent") ||
+        String(error.message).toLowerCase().includes("platform");
+
+    if (blockedByIOS) {
+        const playButton = document.createElement("button");
+
+        playButton.textContent = "▶ PLAY RESPONSE";
+        playButton.style.marginTop = "12px";
+
+        playButton.onclick = async () => {
+            try {
+                await jarvisAudio.play();
+                playButton.remove();
+            } catch (playError) {
+                console.error(playError);
+            }
+        };
+
+        chat.appendChild(playButton);
+        chat.scrollTop = chat.scrollHeight;
+
+    } else {
         addMessage(
             "SYSTEM",
-            "Microphone error: " +
-            error.message
+            "TTS error: " + error.message
         );
     }
+}
 });
 window.speechSynthesis.onvoiceschanged = () => {
     console.log(window.speechSynthesis.getVoices());
