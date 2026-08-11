@@ -110,7 +110,7 @@ async def generate_tts(text, output_path):
     communicate = edge_tts.Communicate(
         text,
         "en-GB-RyanNeural",
-volume="+75%"
+volume="+100%"
     )
 
     await communicate.save(output_path)
