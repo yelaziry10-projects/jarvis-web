@@ -109,7 +109,8 @@ def transcribe_audio():
 async def generate_tts(text, output_path):
     communicate = edge_tts.Communicate(
         text,
-        "en-GB-RyanNeural"
+        "en-GB-RyanNeural",
+volume="+75%"
     )
 
     await communicate.save(output_path)
