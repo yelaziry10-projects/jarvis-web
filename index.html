@@ -428,6 +428,7 @@ function monitorSilence() {
 
 mic.addEventListener("click", async () => {
     try {
+        await unlockTtsAudio();
         
                 if (
             !mediaRecorder ||
