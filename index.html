@@ -395,10 +395,7 @@ function monitorSilence() {
 
 mic.addEventListener("click", async () => {
     try {
-        if (jarvisAudio.paused) {
-            jarvisAudio.play().catch(() => {});
-        }
-        if (
+                if (
             !mediaRecorder ||
             mediaRecorder.state === "inactive"
         ) {
