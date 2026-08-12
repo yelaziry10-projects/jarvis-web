@@ -11,11 +11,11 @@
     <meta name="theme-color" content="#05080d">
 
     <title>JARVIS</title>
-<link rel="manifest" href="/manifest.webmanifest">
+    <link rel="manifest" href="/manifest.webmanifest">
 
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black">
-<meta name="apple-mobile-web-app-title" content="JARVIS">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="JARVIS">
 
     <style>
         * {
@@ -25,12 +25,9 @@
         body {
             margin: 0;
             min-height: 100vh;
-
             background: #05080d;
             color: #d7f7ff;
-
             font-family: Arial, sans-serif;
-
             display: flex;
             justify-content: center;
             align-items: center;
@@ -40,9 +37,7 @@
             width: 100%;
             max-width: 500px;
             min-height: 100vh;
-
             padding: 30px 20px;
-
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -62,24 +57,19 @@
         .core {
             width: 220px;
             height: 220px;
-
             border: 4px solid #1fbbe8;
             border-radius: 50%;
-
             display: flex;
             justify-content: center;
             align-items: center;
-
             margin-bottom: 30px;
         }
 
         .inner-core {
             width: 100px;
             height: 100px;
-
             border: 5px solid #8fe7ff;
             border-radius: 50%;
-
             animation: pulse 1.5s infinite ease-in-out;
         }
 
@@ -103,14 +93,11 @@
         #chat {
             width: 100%;
             height: 220px;
-
             background: #081018;
             border: 1px solid #153746;
             border-radius: 12px;
-
             padding: 15px;
             overflow-y: auto;
-
             margin-bottom: 15px;
         }
 
@@ -122,13 +109,10 @@
 
         #message {
             flex: 1;
-
             background: #081018;
             color: white;
-
             border: 1px solid #153746;
             border-radius: 10px;
-
             padding: 14px;
             font-size: 16px;
         }
@@ -136,10 +120,8 @@
         button {
             background: #0d3545;
             color: #8fe7ff;
-
             border: 1px solid #1fbbe8;
             border-radius: 10px;
-
             padding: 12px 16px;
             font-size: 15px;
         }
@@ -190,199 +172,254 @@
     <button class="mic" id="mic">
         🎤 TALK
     </button>
-<button class="mic" id="enableVoice">
-    🔊 ENABLE VOICE
-</button>
+
+    <button class="mic" id="enableVoice">
+        🔊 ENABLE VOICE
+    </button>
 
 </div>
 
 <script>
     const chat = document.getElementById("chat");
-const message = document.getElementById("message");
-const send = document.getElementById("send");
-const mic = document.getElementById("mic");
-const status = document.getElementById("status");
-const enableVoice = document.getElementById("enableVoice");
+    const message = document.getElementById("message");
+    const send = document.getElementById("send");
+    const mic = document.getElementById("mic");
+    const status = document.getElementById("status");
+    const enableVoice = document.getElementById("enableVoice");
 
-const jarvisAudio = new Audio();
-jarvisAudio.setAttribute("playsinline", "");
+    const jarvisAudio = new Audio();
+    jarvisAudio.setAttribute("playsinline", "");
 
-let voiceEnabled = false;
-enableVoice.addEventListener("click", async () => {
-    try {
-        status.textContent = "ENABLING VOICE...";
+    let voiceEnabled = false;
 
-        const response = await fetch("/api/tts", {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-                text: "Voice enabled."
-            })
-        });
+    enableVoice.addEventListener("click", async () => {
+        try {
+            status.textContent = "ENABLING VOICE...";
 
-        if (!response.ok) {
-            throw new Error("Voice activation audio failed");
+            const response = await fetch("/api/tts", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    text: "Voice enabled."
+                })
+            });
+
+            if (!response.ok) {
+                throw new Error("Voice activation audio failed");
+            }
+
+            const audioBlob = await response.blob();
+            const audioUrl = URL.createObjectURL(audioBlob);
+
+            jarvisAudio.src = audioUrl;
+
+            await jarvisAudio.play();
+
+            voiceEnabled = true;
+
+            enableVoice.textContent = "🔊 VOICE ENABLED";
+            enableVoice.disabled = true;
+
+            status.textContent = "JARVIS ONLINE";
+
+            jarvisAudio.onended = () => {
+                URL.revokeObjectURL(audioUrl);
+            };
+
+        } catch (error) {
+            console.error("Voice activation failed:", error);
+            status.textContent = "VOICE ACTIVATION FAILED";
         }
-
-        const audioBlob = await response.blob();
-        const audioUrl = URL.createObjectURL(audioBlob);
-
-        jarvisAudio.src = audioUrl;
-
-        await jarvisAudio.play();
-
-        voiceEnabled = true;
-
-        enableVoice.textContent = "🔊 VOICE ENABLED";
-        enableVoice.disabled = true;
-
-        status.textContent = "JARVIS ONLINE";
-
-        jarvisAudio.onended = () => {
-            URL.revokeObjectURL(audioUrl);
-        };
-
-    } catch (error) {
-        console.error("Voice activation failed:", error);
-        status.textContent = "VOICE ACTIVATION FAILED";
-    }
-});
+    });
 
     function addMessage(name, text) {
         const line = document.createElement("div");
 
         line.textContent = name + ": " + text;
-
         line.style.marginTop = "12px";
 
         chat.appendChild(line);
-
         chat.scrollTop = chat.scrollHeight;
     }
 
+    function handleAppCommand(text) {
+    const command = text
+        .toLowerCase()
+        .replace(/[.,!?]/g, "")
+        .replace(/^jarvis\s*/, "")
+        .trim();
+
+        const apps = {
+            "youtube": "https://www.youtube.com/",
+            "spotify": "https://open.spotify.com/",
+            "instagram": "https://www.instagram.com/",
+            "google maps": "https://www.google.com/maps/",
+            "maps": "https://maps.apple.com/",
+            "gmail": "https://mail.google.com/"
+        };
+
+        for (const [name, url] of Object.entries(apps)) {
+            if (
+                command === "open " + name ||
+                command === "launch " + name ||
+                command === "start " + name
+            ) {
+                addMessage(
+                    "JARVIS",
+                    "Opening " + name + "."
+                );
+
+                status.textContent =
+                    "OPENING " + name.toUpperCase();
+
+                window.location.href = url;
+
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     async function sendMessage() {
-    const text = message.value.trim();
+        const text = message.value.trim();
 
-    if (!text) {
-        return;
-    }
-
-    addMessage("YOU", text);
-
-    message.value = "";
-
-    status.textContent = "PROCESSING...";
-
-    try {
-        const response = await fetch("/api/chat", {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-                message: text
-            })
-        });
-
-        const data = await response.json();
-
-        if (!response.ok) {
-            throw new Error(data.error || "Request failed");
+        if (!text) {
+            return;
         }
 
-        addMessage(
-    "JARVIS",
-    data.reply
-);
+        if (handleAppCommand(text)) {
+            message.value = "";
+            return;
+        }
 
-status.textContent = "SPEAKING...";
+        addMessage("YOU", text);
 
-try {
-    const ttsResponse = await fetch("/api/tts", {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-            text: data.reply
-        })
-    });
+        message.value = "";
 
-    if (!ttsResponse.ok) {
-        const errorData = await ttsResponse.json();
+        status.textContent = "PROCESSING...";
 
-        throw new Error(
-            errorData.error || "TTS request failed"
-        );
-    }
-
-    const audioBlob = await ttsResponse.blob();
-    const audioUrl = URL.createObjectURL(audioBlob);
-
-jarvisAudio.src = audioUrl;
-
-jarvisAudio.onended = () => {
-    URL.revokeObjectURL(audioUrl);
-    status.textContent = "JARVIS ONLINE";
-};
-
-jarvisAudio.onerror = () => {
-    URL.revokeObjectURL(audioUrl);
-    status.textContent = "JARVIS ONLINE";
-};
-
-await jarvisAudio.play();
-
-await jarvisAudio.play();
-
-} catch (error) {
-    console.error("Automatic TTS playback blocked:", error);
-
-    status.textContent = "JARVIS ONLINE";
-
-    const oldButton =
-        document.getElementById("playResponseButton");
-
-    if (oldButton) {
-        oldButton.remove();
-    }
-
-    const playButton =
-        document.createElement("button");
-
-    playButton.id = "playResponseButton";
-    playButton.textContent = "▶ PLAY RESPONSE";
-    playButton.style.marginTop = "12px";
-
-    playButton.onclick = async () => {
         try {
-            await jarvisAudio.play();
+            const response = await fetch("/api/chat", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    message: text
+                })
+            });
 
-            voiceEnabled = true;
+            const data = await response.json();
 
-            playButton.remove();
+            if (!response.ok) {
+                throw new Error(data.error || "Request failed");
+            }
 
-        } catch (playError) {
-            console.error(
-                "Manual audio playback failed:",
-                playError
+            addMessage(
+                "JARVIS",
+                data.reply
             );
+
+            status.textContent = "SPEAKING...";
+
+            try {
+                const ttsResponse = await fetch("/api/tts", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        text: data.reply
+                    })
+                });
+
+                if (!ttsResponse.ok) {
+                    const errorData = await ttsResponse.json();
+
+                    throw new Error(
+                        errorData.error || "TTS request failed"
+                    );
+                }
+
+                const audioBlob = await ttsResponse.blob();
+                const audioUrl = URL.createObjectURL(audioBlob);
+
+                jarvisAudio.src = audioUrl;
+
+                jarvisAudio.onended = () => {
+                    URL.revokeObjectURL(audioUrl);
+                    status.textContent = "JARVIS ONLINE";
+                };
+
+                jarvisAudio.onerror = () => {
+                    URL.revokeObjectURL(audioUrl);
+                    status.textContent = "JARVIS ONLINE";
+                };
+
+                await jarvisAudio.play();
+
+            } catch (error) {
+                console.error(
+                    "Automatic TTS playback blocked:",
+                    error
+                );
+
+                status.textContent = "JARVIS ONLINE";
+
+                const oldButton =
+                    document.getElementById(
+                        "playResponseButton"
+                    );
+
+                if (oldButton) {
+                    oldButton.remove();
+                }
+
+                const playButton =
+                    document.createElement("button");
+
+                playButton.id =
+                    "playResponseButton";
+
+                playButton.textContent =
+                    "▶ PLAY RESPONSE";
+
+                playButton.style.marginTop =
+                    "12px";
+
+                playButton.onclick = async () => {
+                    try {
+                        await jarvisAudio.play();
+
+                        voiceEnabled = true;
+
+                        playButton.remove();
+
+                    } catch (playError) {
+                        console.error(
+                            "Manual audio playback failed:",
+                            playError
+                        );
+                    }
+                };
+
+                chat.appendChild(playButton);
+                chat.scrollTop = chat.scrollHeight;
+            }
+
+        } catch (error) {
+            addMessage(
+                "SYSTEM",
+                "Connection error: " + error.message
+            );
+
+            status.textContent = "CONNECTION ERROR";
         }
-    };
-
-    chat.appendChild(playButton);
-    chat.scrollTop = chat.scrollHeight;
-}    } catch (error) {
-        addMessage(
-            "SYSTEM",
-            "Connection error: " + error.message
-        );
-
-        status.textContent = "CONNECTION ERROR";
     }
-}
+
     send.addEventListener(
         "click",
         sendMessage
@@ -396,266 +433,282 @@ await jarvisAudio.play();
             }
         }
     );
-   let mediaRecorder = null;
-let audioChunks = [];
-let recordingStream = null;
 
-let audioContext = null;
-let analyser = null;
-let silenceTimer = null;
-let heardSpeech = false;
+    let mediaRecorder = null;
+    let audioChunks = [];
+    let recordingStream = null;
 
-const SILENCE_DURATION = 1500;
-const SILENCE_THRESHOLD = 0.025;
+    let audioContext = null;
+    let analyser = null;
+    let silenceTimer = null;
+    let heardSpeech = false;
 
-function stopRecordingCleanly() {
-    if (
-        mediaRecorder &&
-        mediaRecorder.state === "recording"
-    ) {
-        mediaRecorder.stop();
-    }
-}
+    const SILENCE_DURATION = 1500;
+    const SILENCE_THRESHOLD = 0.025;
 
-function monitorSilence() {
-    if (!analyser || !mediaRecorder) {
-        return;
+    function stopRecordingCleanly() {
+        if (
+            mediaRecorder &&
+            mediaRecorder.state === "recording"
+        ) {
+            mediaRecorder.stop();
+        }
     }
 
-    if (mediaRecorder.state !== "recording") {
-        return;
-    }
-
-    const data = new Uint8Array(
-        analyser.fftSize
-    );
-
-    analyser.getByteTimeDomainData(data);
-
-    let sum = 0;
-
-    for (let i = 0; i < data.length; i++) {
-        const value =
-            (data[i] - 128) / 128;
-
-        sum += value * value;
-    }
-
-    const rms = Math.sqrt(
-        sum / data.length
-    );
-
-    if (rms > SILENCE_THRESHOLD) {
-        heardSpeech = true;
-
-        if (silenceTimer) {
-            clearTimeout(silenceTimer);
-            silenceTimer = null;
+    function monitorSilence() {
+        if (!analyser || !mediaRecorder) {
+            return;
         }
 
-    } else if (
-        heardSpeech &&
-        !silenceTimer
-    ) {
-        silenceTimer = setTimeout(
-            () => {
-                stopRecordingCleanly();
-            },
-            SILENCE_DURATION
+        if (mediaRecorder.state !== "recording") {
+            return;
+        }
+
+        const data = new Uint8Array(
+            analyser.fftSize
         );
-    }
 
-    requestAnimationFrame(
-        monitorSilence
-    );
-}
+        analyser.getByteTimeDomainData(data);
 
-mic.addEventListener("click", async () => {
-    try {
-                if (
-            !mediaRecorder ||
-            mediaRecorder.state === "inactive"
-        ) {
-            recordingStream =
-                await navigator.mediaDevices.getUserMedia({
-                    audio: true
-                });
+        let sum = 0;
 
-            audioChunks = [];
-            heardSpeech = false;
+        for (let i = 0; i < data.length; i++) {
+            const value =
+                (data[i] - 128) / 128;
+
+            sum += value * value;
+        }
+
+        const rms = Math.sqrt(
+            sum / data.length
+        );
+
+        if (rms > SILENCE_THRESHOLD) {
+            heardSpeech = true;
 
             if (silenceTimer) {
                 clearTimeout(silenceTimer);
                 silenceTimer = null;
             }
 
-            audioContext =
-                new (
-                    window.AudioContext ||
-                    window.webkitAudioContext
-                )();
+        } else if (
+            heardSpeech &&
+            !silenceTimer
+        ) {
+            silenceTimer = setTimeout(
+                () => {
+                    stopRecordingCleanly();
+                },
+                SILENCE_DURATION
+            );
+        }
 
-            const source =
-                audioContext.createMediaStreamSource(
-                    recordingStream
-                );
+        requestAnimationFrame(
+            monitorSilence
+        );
+    }
 
-            analyser =
-                audioContext.createAnalyser();
+    mic.addEventListener("click", async () => {
+        try {
+            if (
+                !mediaRecorder ||
+                mediaRecorder.state === "inactive"
+            ) {
+                recordingStream =
+                    await navigator.mediaDevices.getUserMedia({
+                        audio: true
+                    });
 
-            analyser.fftSize = 2048;
+                audioChunks = [];
+                heardSpeech = false;
 
-            source.connect(analyser);
+                if (silenceTimer) {
+                    clearTimeout(silenceTimer);
+                    silenceTimer = null;
+                }
 
-            mediaRecorder =
-                new MediaRecorder(
-                    recordingStream
-                );
+                audioContext =
+                    new (
+                        window.AudioContext ||
+                        window.webkitAudioContext
+                    )();
 
-            mediaRecorder.ondataavailable =
-                event => {
-                    if (event.data.size > 0) {
-                        audioChunks.push(
-                            event.data
-                        );
-                    }
-                };
-
-            mediaRecorder.onstop =
-                async () => {
-                    status.textContent =
-                        "TRANSCRIBING...";
-
-                    mic.textContent =
-                        "🎤 TALK";
-
-                    if (silenceTimer) {
-                        clearTimeout(
-                            silenceTimer
-                        );
-
-                        silenceTimer = null;
-                    }
-
-                    const audioBlob =
-                        new Blob(
-                            audioChunks,
-                            {
-                                type:
-                                    mediaRecorder.mimeType ||
-                                    "audio/webm"
-                            }
-                        );
-
-                    const formData =
-                        new FormData();
-
-                    formData.append(
-                        "audio",
-                        audioBlob,
-                        "speech.webm"
+                const source =
+                    audioContext.createMediaStreamSource(
+                        recordingStream
                     );
 
-                    try {
-                        const response =
-                            await fetch(
-                                "/api/transcribe",
+                analyser =
+                    audioContext.createAnalyser();
+
+                analyser.fftSize = 2048;
+
+                source.connect(analyser);
+
+                mediaRecorder =
+                    new MediaRecorder(
+                        recordingStream
+                    );
+
+                mediaRecorder.ondataavailable =
+                    event => {
+                        if (event.data.size > 0) {
+                            audioChunks.push(
+                                event.data
+                            );
+                        }
+                    };
+
+                mediaRecorder.onstop =
+                    async () => {
+                        status.textContent =
+                            "TRANSCRIBING...";
+
+                        mic.textContent =
+                            "🎤 TALK";
+
+                        if (silenceTimer) {
+                            clearTimeout(
+                                silenceTimer
+                            );
+
+                            silenceTimer = null;
+                        }
+
+                        const audioBlob =
+                            new Blob(
+                                audioChunks,
                                 {
-                                    method: "POST",
-                                    body: formData
+                                    type:
+                                        mediaRecorder.mimeType ||
+                                        "audio/webm"
                                 }
                             );
 
-                        const data =
-                            await response.json();
+                        const formData =
+                            new FormData();
 
-                        if (!response.ok) {
-                            throw new Error(
-                                data.error ||
-                                "Transcription failed"
-                            );
-                        }
+                        formData.append(
+                            "audio",
+                            audioBlob,
+                            "speech.webm"
+                        );
 
-                        const transcript =
-                            data.transcript.trim();
-
-                        if (!transcript) {
-                            status.textContent =
-                                "JARVIS ONLINE";
-
-                            return;
-                        }
-
-                        message.value =
-                            transcript;
-
-                        await sendMessage();
-
-                    } catch (error) {
-    console.error(error);
-
-    status.textContent = "VOICE ERROR";
-
-    addMessage(
-        "SYSTEM",
-        "Voice error: " + error.message
-    );
-} finally {
-                        if (recordingStream) {
-                            recordingStream
-                                .getTracks()
-                                .forEach(
-                                    track =>
-                                        track.stop()
+                        try {
+                            const response =
+                                await fetch(
+                                    "/api/transcribe",
+                                    {
+                                        method: "POST",
+                                        body: formData
+                                    }
                                 );
-                        }
 
-                        if (audioContext) {
-                            try {
-                                await audioContext.close();
-                            } catch (error) {
+                            const data =
+                                await response.json();
+
+                            if (!response.ok) {
+                                throw new Error(
+                                    data.error ||
+                                    "Transcription failed"
+                                );
                             }
 
-                            audioContext = null;
+                            const transcript =
+                                data.transcript.trim();
+
+                            if (!transcript) {
+                                status.textContent =
+                                    "JARVIS ONLINE";
+
+                                return;
+                            }
+
+                            message.value =
+                                transcript;
+
+                            await sendMessage();
+
+                        } catch (error) {
+                            console.error(error);
+
+                            status.textContent =
+                                "VOICE ERROR";
+
+                            addMessage(
+                                "SYSTEM",
+                                "Voice error: " +
+                                error.message
+                            );
+
+                        } finally {
+                            if (recordingStream) {
+                                recordingStream
+                                    .getTracks()
+                                    .forEach(
+                                        track =>
+                                            track.stop()
+                                    );
+                            }
+
+                            if (audioContext) {
+                                try {
+                                    await audioContext.close();
+                                } catch (error) {
+                                }
+
+                                audioContext = null;
+                            }
+
+                            analyser = null;
                         }
+                    };
 
-                        analyser = null;
-                    }
-                };
+                mediaRecorder.start();
 
-            mediaRecorder.start();
+                status.textContent =
+                    "LISTENING...";
+
+                mic.textContent =
+                    "⏹ STOP";
+
+                monitorSilence();
+
+            } else {
+                stopRecordingCleanly();
+            }
+
+        } catch (error) {
+            console.error(error);
 
             status.textContent =
-                "LISTENING...";
+                "MIC ERROR";
 
-            mic.textContent =
-                "⏹ STOP";
-
-            monitorSilence();
-
-        } else {
-            stopRecordingCleanly();
+            addMessage(
+                "SYSTEM",
+                "Microphone error: " +
+                error.message
+            );
         }
+    });
 
-   } catch (error) {
-    console.error(error);
+    window.speechSynthesis.onvoiceschanged = () => {
+        console.log(
+            window.speechSynthesis.getVoices()
+        );
+    };
 
-    status.textContent = "MIC ERROR";
-
-    addMessage(
-        "SYSTEM",
-        "Microphone error: " + error.message
-    );
-}
-});
-window.speechSynthesis.onvoiceschanged = () => {
-    console.log(window.speechSynthesis.getVoices());
-};
-
-if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("/service-worker.js")
-        .catch(error => console.error("Service worker error:", error));
-}
+    if ("serviceWorker" in navigator) {
+        navigator.serviceWorker
+            .register("/service-worker.js")
+            .catch(
+                error =>
+                    console.error(
+                        "Service worker error:",
+                        error
+                    )
+            );
+    }
 </script>
 
 </body>
