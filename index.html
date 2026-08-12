@@ -210,24 +210,39 @@ jarvisAudio.setAttribute("playsinline", "");
 let voiceEnabled = false;
 enableVoice.addEventListener("click", async () => {
     try {
-        jarvisAudio.src =
-            "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQQAAAAA";
+        status.textContent = "ENABLING VOICE...";
+
+        const response = await fetch("/api/tts", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                text: "Voice enabled."
+            })
+        });
+
+        if (!response.ok) {
+            throw new Error("Voice activation audio failed");
+        }
+
+        const audioBlob = await response.blob();
+        const audioUrl = URL.createObjectURL(audioBlob);
+
+        jarvisAudio.src = audioUrl;
 
         await jarvisAudio.play();
-
-        jarvisAudio.pause();
-        jarvisAudio.currentTime = 0;
 
         voiceEnabled = true;
 
         enableVoice.textContent = "🔊 VOICE ENABLED";
         enableVoice.disabled = true;
 
-        status.textContent = "VOICE ENABLED";
+        status.textContent = "JARVIS ONLINE";
 
-        setTimeout(() => {
-            status.textContent = "JARVIS ONLINE";
-        }, 1000);
+        jarvisAudio.onended = () => {
+            URL.revokeObjectURL(audioUrl);
+        };
 
     } catch (error) {
         console.error("Voice activation failed:", error);
