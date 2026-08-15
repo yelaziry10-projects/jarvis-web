@@ -257,7 +257,10 @@
             "instagram": "https://www.instagram.com/",
             "google maps": "https://www.google.com/maps/",
             "maps": "https://maps.apple.com/",
-            "gmail": "https://mail.google.com/"
+            "gmail": "https://mail.google.com/",
+            "x": "https://x.com",
+            "tiktok": "https://www.tiktok.com",
+
         };
 
         for (const [name, url] of Object.entries(apps)) {
@@ -342,9 +345,7 @@ function cleanTextForSpeech(text) {
             });
 
             const data = await response.json();
-body: JSON.stringify({
-    text: cleanTextForSpeech(data.reply)
-})
+
 
             if (!response.ok || !data.reply) {
     throw new Error(data.error || "JARVIS returned no response.");
