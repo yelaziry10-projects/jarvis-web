@@ -282,7 +282,36 @@
 
         return false;
     }
+function cleanTextForSpeech(text) {
+    if (typeof text !== "string") {
+        return "";
+    }
 
+    return text
+        // remove markdown bold/italic markers
+        .replace(/\*\*/g, "")
+        .replace(/\*/g, "")
+
+        // remove underscores/backticks used for formatting
+        .replace(/__/g, "")
+        .replace(/_/g, "")
+        .replace(/`/g, "")
+
+        // remove markdown headings
+        .replace(/^#+\s*/gm, "")
+
+        // remove markdown links but keep link text
+        .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+.replace(/【\d+†L\d+(?:-L\d+)?】/g, "")
+
+        // remove raw URLs
+        .replace(/https?:\/\/\S+/g, "")
+
+        // collapse weird spacing
+        .replace(/\s+/g, " ")
+
+        .trim();
+}
     async function sendMessage() {
         const text = message.value.trim();
 
@@ -308,15 +337,18 @@
                     "Content-Type": "application/json"
                 },
                 body: JSON.stringify({
-                    message: text
-                })
+    message: text
+})
             });
 
             const data = await response.json();
+body: JSON.stringify({
+    text: cleanTextForSpeech(data.reply)
+})
 
-            if (!response.ok) {
-                throw new Error(data.error || "Request failed");
-            }
+            if (!response.ok || !data.reply) {
+    throw new Error(data.error || "JARVIS returned no response.");
+}
 
             addMessage(
                 "JARVIS",
@@ -326,13 +358,14 @@
             status.textContent = "SPEAKING...";
 
             try {
-                const ttsResponse = await fetch("/api/tts", {
+                const speechText = cleanTextForSpeech(data.reply);
+const ttsResponse = await fetch("/api/tts", {
                     method: "POST",
                     headers: {
                         "Content-Type": "application/json"
                     },
                     body: JSON.stringify({
-                        text: data.reply
+                        text: speechText
                     })
                 });
 
