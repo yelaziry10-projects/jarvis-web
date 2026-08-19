@@ -14,7 +14,7 @@ from flask_limiter.util import get_remote_address
 
 
 # =========================================================
-# PERMANENT MEMORY
+# MEMORY
 # =========================================================
 
 MEMORY_DB = "jarvis_memory.db"
@@ -33,7 +33,25 @@ def init_memory():
         )
 
 
+def normalize_memory_key(key):
+    key = key.lower().strip()
+
+    if key.startswith("my "):
+        key = key[3:].strip()
+
+    aliases = {
+        "date of birth": "birthday",
+        "dob": "birthday",
+        "favourite color": "favorite color",
+        "favourite movie": "favorite movie"
+    }
+
+    return aliases.get(key, key)
+
+
 def save_memory(key, value):
+    key = normalize_memory_key(key)
+
     with sqlite3.connect(MEMORY_DB) as conn:
         conn.execute(
             """
@@ -44,7 +62,7 @@ def save_memory(key, value):
                 updated_at = excluded.updated_at
             """,
             (
-                key.lower().strip(),
+                key,
                 value.strip(),
                 datetime.now().isoformat()
             )
@@ -52,10 +70,17 @@ def save_memory(key, value):
 
 
 def delete_memory(key):
+    key = normalize_memory_key(key)
+
     with sqlite3.connect(MEMORY_DB) as conn:
         conn.execute(
             "DELETE FROM memories WHERE key = ?",
-            (key.lower().strip(),)
+            (key,)
+        )
+
+        conn.execute(
+            "DELETE FROM memories WHERE key = ?",
+            ("my " + key,)
         )
 
 
@@ -65,20 +90,111 @@ def get_memories():
             "SELECT key, value FROM memories ORDER BY key"
         ).fetchall()
 
-    return {key: value for key, value in rows}
+    memories = {
+        key: value
+        for key, value in rows
+    }
+
+    if "birthday" not in memories and "my birthday" in memories:
+        memories["birthday"] = memories["my birthday"]
+
+    if "name" not in memories and "my name" in memories:
+        memories["name"] = memories["my name"]
+
+    if "favorite color" not in memories and "my favorite color" in memories:
+        memories["favorite color"] = memories["my favorite color"]
+
+    if "favorite movie" not in memories and "my favorite movie" in memories:
+        memories["favorite movie"] = memories["my favorite movie"]
+
+    if "school" not in memories and "my school" in memories:
+        memories["school"] = memories["my school"]
+
+    return memories
+
+
+def calculate_age_from_birthday(birthday_text):
+    formats = [
+        "%B %d, %Y",
+        "%B %d %Y",
+        "%b %d, %Y",
+        "%b %d %Y",
+        "%m/%d/%Y",
+        "%m-%d-%Y"
+    ]
+
+    birthday = None
+
+    for fmt in formats:
+        try:
+            birthday = datetime.strptime(
+                birthday_text,
+                fmt
+            ).date()
+            break
+        except ValueError:
+            continue
+
+    if birthday is None:
+        return None
+
+    today = datetime.now().date()
+
+    age = today.year - birthday.year
+
+    if (today.month, today.day) < (
+        birthday.month,
+        birthday.day
+    ):
+        age -= 1
+
+    return age
+
+
+def auto_save_personal_memory(message):
+    text = message.strip()
+
+    patterns = [
+        (r"\bmy birthday is\s+(.+)", "birthday"),
+        (r"\bmy date of birth is\s+(.+)", "birthday"),
+        (r"\bi was born on\s+(.+)", "birthday"),
+        (r"\bmy name is\s+(.+)", "name"),
+        (r"\bmy favorite color is\s+(.+)", "favorite color"),
+        (r"\bmy favourite color is\s+(.+)", "favorite color"),
+        (r"\bmy favorite movie is\s+(.+)", "favorite movie"),
+        (r"\bmy favourite movie is\s+(.+)", "favorite movie"),
+        (r"\bmy school is\s+(.+)", "school")
+    ]
+
+    for pattern, key in patterns:
+        match = re.search(
+            pattern,
+            text,
+            flags=re.IGNORECASE
+        )
+
+        if match:
+            value = (
+                match.group(1)
+                .strip()
+                .rstrip(".!?")
+            )
+
+            save_memory(
+                key,
+                value
+            )
 
 
 def clean_jarvis_reply(text):
     if not text:
         return ""
 
-    # Remove common citation markers and raw links from web-generated replies.
     text = re.sub(r"【[^】]+】", "", text)
     text = re.sub(r"\[\d+\]", "", text)
     text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", text)
     text = re.sub(r"https?://\S+", "", text)
 
-    # Remove Sources / References sections if the model adds them.
     text = re.sub(
         r"\n+(Sources?|References?):.*$",
         "",
@@ -86,12 +202,10 @@ def clean_jarvis_reply(text):
         flags=re.IGNORECASE | re.DOTALL
     )
 
-    # Clean markdown formatting that sounds awkward through TTS.
     text = text.replace("**", "")
     text = text.replace("__", "")
     text = text.replace("`", "")
 
-    # Collapse excessive whitespace.
     text = re.sub(r"[ \t]+", " ", text)
     text = re.sub(r"\n{3,}", "\n\n", text)
 
@@ -102,7 +216,7 @@ init_memory()
 
 
 # =========================================================
-# FLASK SETUP
+# FLASK / GROQ SETUP
 # =========================================================
 
 app = Flask(__name__)
@@ -159,25 +273,24 @@ def chat():
 
         message_lower = user_message.lower().strip()
 
-        # A punctuation-free version for simple command matching.
         message_key = re.sub(
             r"[^\w\s']",
             "",
             message_lower
         ).strip()
 
-
-        # =================================================
-        # MEMORY COMMANDS
-        # =================================================
+        # -------------------------------------------------
+        # EXPLICIT MEMORY COMMANDS
+        # -------------------------------------------------
 
         if message_lower.startswith("remember that "):
             fact = user_message[len("remember that "):].strip()
 
             if " is " in fact:
                 key, value = fact.split(" is ", 1)
+
                 key = key.strip()
-                value = value.strip()
+                value = value.strip().rstrip(".!?")
 
                 save_memory(key, value)
 
@@ -192,7 +305,6 @@ def chat():
                 )
             })
 
-
         if message_lower.startswith("forget that "):
             key = user_message[len("forget that "):].strip()
 
@@ -202,18 +314,32 @@ def chat():
                 "reply": f"I've forgotten {key}."
             })
 
+        auto_save_personal_memory(user_message)
 
-        # =================================================
-        # CURRENT DATE / TIME
-        # =================================================
+        # -------------------------------------------------
+        # DATE / TIME / MEMORY
+        # -------------------------------------------------
 
         today = datetime.now().strftime("%B %d, %Y")
         current_time = datetime.now().strftime("%I:%M %p").lstrip("0")
 
+        memories = get_memories()
 
-        # =================================================
-        # CLEAN LOCAL DATE RESPONSES
-        # =================================================
+        birthday = memories.get("birthday")
+
+        calculated_age = None
+
+        if birthday:
+            calculated_age = calculate_age_from_birthday(
+                birthday
+            )
+
+            if calculated_age is not None:
+                memories["age"] = str(calculated_age)
+
+        # -------------------------------------------------
+        # FAST LOCAL ANSWERS
+        # -------------------------------------------------
 
         date_questions = {
             "what's today's date",
@@ -235,11 +361,6 @@ def chat():
                 "reply": f"Today is {today}."
             })
 
-
-        # =================================================
-        # CLEAN LOCAL TIME RESPONSES
-        # =================================================
-
         time_questions = {
             "what time is it",
             "what's the time",
@@ -254,27 +375,62 @@ def chat():
                 "reply": f"It's {current_time}."
             })
 
+        birthday_questions = {
+            "when is my birthday",
+            "what is my birthday",
+            "what's my birthday",
+            "whats my birthday",
+            "do you know my birthday"
+        }
 
-        # =================================================
-        # LOAD PERMANENT MEMORY
-        # =================================================
+        if message_key in birthday_questions:
+            if birthday:
+                return jsonify({
+                    "reply": f"Your birthday is {birthday}."
+                })
 
-        memories = get_memories()
+            return jsonify({
+                "reply": "I don't know your birthday yet."
+            })
+
+        age_questions = {
+            "how old am i",
+            "what is my age",
+            "what's my age",
+            "whats my age",
+            "then what's my age from there",
+            "then whats my age from there"
+        }
+
+        if message_key in age_questions:
+            if calculated_age is not None:
+                return jsonify({
+                    "reply": f"You are {calculated_age} years old."
+                })
+
+            return jsonify({
+                "reply": "I don't know your birthday yet."
+            })
+
+        # -------------------------------------------------
+        # BUILD MEMORY FOR NORMAL CHAT ONLY
+        # -------------------------------------------------
 
         if memories:
             memory_text = "\n".join(
                 f"- {key}: {value}"
                 for key, value in memories.items()
+                if not key.startswith("my ")
             )
         else:
             memory_text = "No permanent memories have been stored yet."
 
-
-        # =================================================
+        # -------------------------------------------------
         # DETECT CURRENT / WEB QUESTIONS
-        # =================================================
+        # -------------------------------------------------
 
         current_keywords = [
+            "today",
             "right now",
             "currently",
             "current",
@@ -309,12 +465,11 @@ def chat():
             for keyword in current_keywords
         )
 
+        # -------------------------------------------------
+        # NORMAL CHAT PROMPT
+        # -------------------------------------------------
 
-        # =================================================
-        # SYSTEM PROMPT
-        # =================================================
-
-        system_prompt = f"""
+        normal_system_prompt = f"""
 You are JARVIS, Yousuf's personal AI assistant.
 
 Today's date is {today}.
@@ -325,20 +480,12 @@ Permanent memory about the user:
 
 RESPONSE STYLE:
 - Be concise by default.
-- For simple factual questions, answer in one short sentence.
-- For news or current-information questions, answer in 2 to 4 short sentences maximum.
+- Answer simple factual questions in one short sentence.
+- Give longer explanations only when useful or requested.
 - Give the important answer first.
 - Do not repeat the user's question.
 - Do not add unnecessary introductions or conclusions.
-- Do not describe your research process.
-- Do not say that you searched the web.
-- Do not mention sources unless the user explicitly asks for sources.
-- Do not include a Sources or References section unless explicitly requested.
-- Do not include URLs in normal responses.
-- Do not include citation markers in normal responses.
-- For yes-or-no questions, answer yes or no first.
-- For date questions, only give the date.
-- For time questions, only give the time.
+- Do not mention sources unless the user explicitly asks.
 - Avoid unnecessary markdown.
 - Write naturally for text-to-speech.
 - Sound like a calm, efficient personal assistant.
@@ -346,38 +493,60 @@ RESPONSE STYLE:
 Use permanent memories naturally when relevant.
 Do not bring up stored memories when they are unrelated.
 If newer information conflicts with an old memory, prefer the newer information.
-
-When current information is required and web access is available,
-use current information while keeping the final answer concise and natural.
 """
 
-
-        # =================================================
+        # -------------------------------------------------
         # MODEL SELECTION
-        # =================================================
+        # -------------------------------------------------
 
         if needs_web:
-            response = client.chat.completions.create(
-                model="groq/compound-mini",
-                messages=[
-                    {
-                        "role": "system",
-                        "content": system_prompt
-                    },
-                    {
-                        "role": "user",
-                        "content": user_message
-                    }
-                ]
+            web_request = (
+                f"Current date: {today}. "
+                "Use current web information. "
+                "Answer in 2 to 4 short sentences. "
+                "Give the answer first. "
+                "Do not describe your research process. "
+                "Do not include URLs or a Sources/References section. "
+                f"User question: {user_message}"
             )
+
+            try:
+                response = client.chat.completions.create(
+                    model="groq/compound-mini",
+                    messages=[
+                        {
+                            "role": "user",
+                            "content": web_request
+                        }
+                    ]
+                )
+
+                reply = clean_jarvis_reply(
+                    response.choices[0].message.content
+                )
+
+            except Exception as web_error:
+                error_text = str(web_error)
+
+                if "413" in error_text or "request_too_large" in error_text:
+                    return jsonify({
+                        "reply": (
+                            "I couldn't retrieve the live web update right now "
+                            "because the web-search request was rejected as too large. "
+                            "Try asking for a more specific topic."
+                        )
+                    })
+
+                raise
+
         else:
             response = client.chat.completions.create(
-                model="llama-3.3-70b-versatile",
+                model="openai/gpt-oss-20b",
                 max_completion_tokens=250,
                 messages=[
                     {
                         "role": "system",
-                        "content": system_prompt
+                        "content": normal_system_prompt
                     },
                     {
                         "role": "user",
@@ -386,18 +555,16 @@ use current information while keeping the final answer concise and natural.
                 ]
             )
 
-
-        reply = clean_jarvis_reply(
-            response.choices[0].message.content
-        )
+            reply = clean_jarvis_reply(
+                response.choices[0].message.content
+            )
 
         if not reply:
             reply = "I couldn't generate a response."
 
-
-        # =================================================
-        # FALLBACK TO WEB IF NORMAL MODEL SEEMS OUTDATED
-        # =================================================
+        # -------------------------------------------------
+        # FALLBACK TO WEB IF NORMAL MODEL IS OUTDATED
+        # -------------------------------------------------
 
         uncertainty_phrases = [
             "doesn't exist",
@@ -422,34 +589,39 @@ use current information while keeping the final answer concise and natural.
             )
         )
 
-
         if should_retry:
-            response = client.chat.completions.create(
-                model="groq/compound-mini",
-                messages=[
-                    {
-                        "role": "system",
-                        "content": system_prompt
-                    },
-                    {
-                        "role": "user",
-                        "content": user_message
-                    }
-                ]
+            web_request = (
+                f"Current date: {today}. "
+                "Use current web information. "
+                "Answer in 2 to 4 short sentences. "
+                "Do not include URLs or a Sources/References section. "
+                f"User question: {user_message}"
             )
 
-            reply = clean_jarvis_reply(
-                response.choices[0].message.content
-            )
+            try:
+                response = client.chat.completions.create(
+                    model="groq/compound-mini",
+                    messages=[
+                        {
+                            "role": "user",
+                            "content": web_request
+                        }
+                    ]
+                )
 
-            if not reply:
-                reply = "I couldn't generate a response."
+                retry_reply = clean_jarvis_reply(
+                    response.choices[0].message.content
+                )
 
+                if retry_reply:
+                    reply = retry_reply
+
+            except Exception:
+                pass
 
         return jsonify({
             "reply": reply
         })
-
 
     except Exception as e:
         return jsonify({
@@ -490,12 +662,10 @@ def transcribe_audio():
             "transcript": transcription.text
         })
 
-
     except Exception as e:
         return jsonify({
             "error": str(e)
         }), 500
-
 
     finally:
         if temp_path and os.path.exists(temp_path):
@@ -570,7 +740,6 @@ def tts():
             boosted_path,
             mimetype="audio/mpeg"
         )
-
 
     except Exception as e:
         return jsonify({
