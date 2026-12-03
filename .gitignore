@@ -1,5 +1,11 @@
 __pycache__/
 *.pyc
 .env
+.env.*
 venv/
-.venv/jarvis_memory.db
+.venv/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
